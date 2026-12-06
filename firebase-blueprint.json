@@ -1,0 +1,288 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and synchronized JARVIS assistant preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication user UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name from the user's Google account.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Private verified email address from the user's Google account.",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "format": "uri",
+          "description": "Profile avatar URL from the user's Google account.",
+          "maxLength": 1000
+        },
+        "depth": {
+          "type": "string",
+          "description": "Preferred response detail level.",
+          "enum": ["quick", "balanced", "detailed"]
+        },
+        "voiceName": {
+          "type": "string",
+          "description": "Preferred JARVIS speaking voice.",
+          "enum": ["Charon", "Kore", "Fenrir", "Puck", "Zephyr"]
+        },
+        "autoSpeak": {
+          "type": "boolean",
+          "description": "Whether JARVIS automatically reads responses aloud."
+        },
+        "architectMode": {
+          "type": "boolean",
+          "description": "Whether the Architect Mode developer protocol is enabled."
+        },
+        "memoryEnabled": {
+          "type": "boolean",
+          "description": "Whether JARVIS is permitted to remember durable facts across saved chats."
+        },
+        "speakingRate": {
+          "type": "number",
+          "description": "Playback speaking rate clamped between 0.75 and 1.5."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile or settings were last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "depth",
+        "voiceName",
+        "autoSpeak",
+        "architectMode",
+        "speakingRate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "Permissioned long-term memory fact remembered by JARVIS for a single user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Memory document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "content": {
+          "type": "string",
+          "description": "Concise factual memory statement.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "category": {
+          "type": "string",
+          "description": "Semantic memory category.",
+          "enum": ["preference", "goal", "project", "context"]
+        },
+        "source": {
+          "type": "string",
+          "description": "Whether the memory was added manually or extracted automatically.",
+          "enum": ["manual", "auto"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the memory was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the memory was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "content",
+        "category",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Saved recent chat thread metadata belonging to a single user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Thread document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Concise conversation title derived from the opening user prompt.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "preview": {
+          "type": "string",
+          "description": "Short excerpt of the latest message in the thread.",
+          "maxLength": 240
+        },
+        "messageCount": {
+          "type": "number",
+          "description": "Total number of messages stored in this chat thread."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the thread was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the thread was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "preview",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessageRecord": {
+      "title": "ChatMessageRecord",
+      "description": "Individual persisted user or assistant message inside a saved chat thread.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Message document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chatId": {
+          "type": "string",
+          "description": "Parent chat thread document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Message author role.",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "description": "Markdown text body of the message.",
+          "minLength": 1,
+          "maxLength": 32000
+        },
+        "viaVoice": {
+          "type": "boolean",
+          "description": "Whether the message originated from a voice command."
+        },
+        "sources": {
+          "type": "array",
+          "description": "Up to 10 verified web search grounding source objects (title, uri)."
+        },
+        "clientCreatedAt": {
+          "type": "number",
+          "description": "Client epoch millisecond timestamp used for deterministic intra-turn ordering."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was persisted."
+        }
+      },
+      "required": [
+        "id",
+        "chatId",
+        "ownerId",
+        "role",
+        "content",
+        "viaVoice",
+        "sources",
+        "clientCreatedAt",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private per-user profile and JARVIS settings document. Strictly restricted to the owning verified user."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": {
+        "$ref": "#/entities/MemoryItem"
+      },
+      "description": "User-permissioned long-term memories owned by {userId}. Temporary chats never write here."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": {
+        "$ref": "#/entities/ChatThread"
+      },
+      "description": "Saved recent chat thread metadata owned by {userId}. Temporary chats are never written here."
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessageRecord"
+      },
+      "description": "Messages belonging to saved chat {chatId} under {userId}."
+    }
+  }
+}

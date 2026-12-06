@@ -1,0 +1,409 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Hardened Global Primitives
+    // =========================================================================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDepth(depth) {
+      return depth is string && depth in ['quick', 'balanced', 'detailed'];
+    }
+
+    function isValidVoice(voice) {
+      return voice is string && voice in ['Charon', 'Kore', 'Fenrir', 'Puck', 'Zephyr'];
+    }
+
+    function isValidSpeakingRate(rate) {
+      return (rate is int || rate is float) && rate >= 0.75 && rate <= 1.5;
+    }
+
+    function isValidMemoryCategory(category) {
+      return category is string && category in ['preference', 'goal', 'project', 'context'];
+    }
+
+    function isValidMemorySource(source) {
+      return source is string && source in ['manual', 'auto'];
+    }
+
+    function isValidSourcesList(sources) {
+      return sources is list
+        && sources.size() <= 10
+        && (
+          sources.size() == 0 || (
+            sources[0] is map
+            && sources[0].keys().hasAll(['title', 'uri'])
+            && sources[0].keys().hasOnly(['title', 'uri'])
+            && sources[0].title is string
+            && sources[0].title.size() >= 1
+            && sources[0].title.size() <= 200
+            && sources[0].uri is string
+            && sources[0].uri.size() >= 1
+            && sources[0].uri.size() <= 1000
+          )
+        );
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'depth',
+          'voiceName',
+          'autoSpeak',
+          'architectMode',
+          'speakingRate',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'depth',
+          'voiceName',
+          'autoSpeak',
+          'architectMode',
+          'memoryEnabled',
+          'speakingRate',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() <= 254
+        && data.photoURL is string
+        && data.photoURL.size() <= 1000
+        && isValidDepth(data.depth)
+        && isValidVoice(data.voiceName)
+        && data.autoSpeak is bool
+        && data.architectMode is bool
+        && (!('memoryEnabled' in data) || data.memoryEnabled is bool)
+        && isValidSpeakingRate(data.speakingRate)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemoryItem(data, userId, memoryId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'content',
+          'category',
+          'source',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'content',
+          'category',
+          'source',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == memoryId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 300
+        && isValidMemoryCategory(data.category)
+        && isValidMemorySource(data.source)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatThread(data, userId, chatId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'title',
+          'preview',
+          'messageCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'preview',
+          'messageCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == chatId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.preview is string
+        && data.preview.size() <= 240
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.messageCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId, chatId, messageId) {
+      return data.keys().hasAll([
+          'id',
+          'chatId',
+          'ownerId',
+          'role',
+          'content',
+          'viaVoice',
+          'sources',
+          'clientCreatedAt',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'chatId',
+          'ownerId',
+          'role',
+          'content',
+          'viaVoice',
+          'sources',
+          'clientCreatedAt',
+          'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == messageId
+        && isValidId(data.chatId)
+        && data.chatId == chatId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.role is string
+        && data.role in ['user', 'assistant']
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 32000
+        && data.viaVoice is bool
+        && isValidSourcesList(data.sources)
+        && (data.clientCreatedAt is int || data.clientCreatedAt is float)
+        && data.clientCreatedAt > 0
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update settings or refresh profile metadata
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'email',
+            'photoURL',
+            'depth',
+            'voiceName',
+            'autoSpeak',
+            'architectMode',
+            'memoryEnabled',
+            'speakingRate',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Permissioned Long-Term Memories Subcollection
+      match /memories/{memoryId} {
+        allow get: if isValidId(userId)
+          && isValidId(memoryId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(memoryId)
+          && isValidMemoryItem(incoming(), userId, memoryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(memoryId)
+          && isValidMemoryItem(incoming(), userId, memoryId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action: Edit memory content or category
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'content',
+              'category',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(memoryId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Saved Recent Chat Threads
+      match /chats/{chatId} {
+        allow get: if isValidId(userId)
+          && isValidId(chatId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chatId)
+          && isValidChatThread(incoming(), userId, chatId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chatId)
+          && isValidChatThread(incoming(), userId, chatId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action: Append message metadata update or rename thread
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'preview',
+              'messageCount',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chatId)
+          && existing().ownerId == request.auth.uid;
+
+        // Saved Chat Messages Subcollection
+        match /messages/{messageId} {
+          allow get: if isValidId(userId)
+            && isValidId(chatId)
+            && isValidId(messageId)
+            && isOwner(userId)
+            && existing().ownerId == request.auth.uid
+            && existing().chatId == chatId
+            && get(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)).data.ownerId == request.auth.uid;
+
+          allow list: if isValidId(userId)
+            && isValidId(chatId)
+            && isOwner(userId)
+            && existing().ownerId == request.auth.uid
+            && existing().chatId == chatId
+            && get(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)).data.ownerId == request.auth.uid;
+
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(chatId)
+            && isValidId(messageId)
+            && isValidChatMessage(incoming(), userId, chatId, messageId)
+            && incoming().createdAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/chats/$(chatId))
+            && getAfter(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)).data.ownerId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)).data.updatedAt == request.time;
+
+          allow update: if false;
+
+          allow delete: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(chatId)
+            && isValidId(messageId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/chats/$(chatId))
+            && get(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)).data.ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

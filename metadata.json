@@ -1,0 +1,6 @@
+{
+  "name": "JARVIS",
+  "description": "JARVIS is a clean, futuristic personal AI assistant with voice commands, spoken replies, and live web search for learning, coding, planning, and everyday questions.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
